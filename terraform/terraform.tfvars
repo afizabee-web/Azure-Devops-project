@@ -1,4 +1,4 @@
-subscription_id      = "c62d8ace-a447-4720-ae45-1e174ef20582"
+subscription_id      = "d24551e4-071d-4b4b-84cf-5a59488b06eb"
 resource_group_name  = "new-aks-rg"
 acr_name             = "acr1234"
 aks_name             = "azuredevops-cluster"
