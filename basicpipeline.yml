@@ -1,0 +1,124 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  terraformVersion: '1.6.6'
+  acrName: 'acr1123'
+  imageName: 'html-app'
+
+stages:
+
+# -------------------------------
+# Stage 1 - Infrastructure
+# -------------------------------
+- stage: Infrastructure
+  displayName: Deploy Infrastructure
+
+  jobs:
+  - job: Terraform
+    displayName: Terraform Deployment
+
+    steps:
+
+    - checkout: self
+
+    - task: TerraformInstaller@0
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: $(terraformVersion)
+
+    - task: TerraformTaskV4@4
+      displayName: Terraform Init
+      inputs:
+        provider: azurerm
+        command: init
+        workingDirectory: terraform
+        backendServiceArm: service-connection1
+    - task: TerraformTaskV4@4
+      displayName: Terraform Plan
+      inputs:
+        provider: azurerm
+        command: plan
+        workingDirectory: terraform
+        backendServiceArm: service-connection1
+
+    - task: TerraformTaskV4@4
+      displayName: Terraform Apply
+      inputs:
+        provider: azurerm
+        command: apply
+        workingDirectory: terraform
+        commandOptions: -auto-approve
+        environmentServiceNameAzureRM: service-connection1
+
+    - script: |
+        echo "Fetching Terraform outputs..."
+
+        CLUSTER_NAME=$(terraform output -raw aks_cluster_name)
+        RG_NAME=$(terraform output -raw resource_group_name)
+
+        echo "Cluster: $CLUSTER_NAME"
+        echo "Resource Group: $RG_NAME"
+
+        echo "##vso[task.setvariable variable=aksCluster;isOutput=true]$CLUSTER_NAME"
+        echo "##vso[task.setvariable variable=resourceGroup;isOutput=true]$RG_NAME"
+      workingDirectory: terraform
+      name: setTerraformOutputs
+      displayName: Capture Terraform Outputs
+
+
+# -------------------------------
+# Stage 2 - Deploy Application
+# -------------------------------
+- stage: Deploy
+  displayName: Deploy Application
+  dependsOn: Infrastructure
+
+  variables:
+    aksCluster: $[ stageDependencies.Infrastructure.Terraform.outputs['setTerraformOutputs.aksCluster'] ]
+    resourceGroup: $[ stageDependencies.Infrastructure.Terraform.outputs['setTerraformOutputs.resourceGroup'] ]
+
+  jobs:
+  - job: DeployApp
+    displayName: Build and Deploy Container
+
+    steps:
+
+    - checkout: self
+
+    - task: AzureCLI@2
+      displayName: Login to ACR
+      inputs:
+        azureSubscription: service-connection1
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az acr login --name $(acrName)
+
+    - script: |
+        docker build -t $(acrName).azurecr.io/$(imageName):latest app
+      displayName: Build Docker Image
+
+    - script: |
+        docker push $(acrName).azurecr.io/$(imageName):latest
+      displayName: Push Image to ACR
+
+    - task: AzureCLI@2
+      displayName: Get AKS Credentials
+      inputs:
+        azureSubscription: service-connection1
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          echo "Connecting to AKS cluster $(aksCluster)"
+
+          az aks get-credentials \
+            --resource-group $(resourceGroup) \
+            --name $(aksCluster)
+
+    - script: |
+        kubectl apply -f k8s/
+      displayName: Deploy to AKS
