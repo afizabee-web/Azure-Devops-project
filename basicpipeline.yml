@@ -36,6 +36,10 @@ stages:
         provider: azurerm
         backendServiceArm: 'service-connection1'
         command: init
+        backendAzureRmResourceGroupName: 'test-rg'
+        backendAzureRmStorageAccountName: 'stg11234567'
+        backendAzureRmContainerName: 'container1'
+        backendAzureRmKey: 'terraform.tfstate'
         workingDirectory: terraform
     - task: TerraformTaskV4@4
       displayName: Terraform Plan
@@ -52,10 +56,11 @@ stages:
         command: apply
         workingDirectory: terraform
         commandOptions: -auto-approve
-        environmentServiceNameAzureRM: service-connection1
+        environmentServiceNameAzureRM: 'service-connection1'
 
     - script: |
         echo "Fetching Terraform outputs..."
+        terraform init
 
         CLUSTER_NAME=$(terraform output -raw aks_cluster_name)
         RG_NAME=$(terraform output -raw resource_group_name)
