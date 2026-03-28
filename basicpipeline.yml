@@ -47,6 +47,7 @@ stages:
         provider: azurerm
         backendServiceArm: 'service-connection1'
         command: plan
+        environmentServiceNameAzureRM: 'service-connection1'
         workingDirectory: terraform
 
     - task: TerraformTaskV4@4
