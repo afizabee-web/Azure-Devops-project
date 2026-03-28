@@ -34,12 +34,14 @@ stages:
       displayName: Terraform Init
       inputs:
         provider: azurerm
+        backendServiceArm: 'service-connection1'
         command: init
         workingDirectory: terraform
     - task: TerraformTaskV4@4
       displayName: Terraform Plan
       inputs:
         provider: azurerm
+        backendServiceArm: 'service-connection1'
         command: plan
         workingDirectory: terraform
 
