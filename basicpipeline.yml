@@ -105,11 +105,11 @@ stages:
           az acr login --name $(acrName)
 
     - script: |
-        docker build -t $(acrName).azurecr.io/$(imageName):latest app
+        docker build -t $(acrLoginServer)/$(imageName):$(Build.BuildId) app
       displayName: Build Docker Image
 
     - script: |
-        docker push $(acrName).azurecr.io/$(imageName):latest
+        docker push $(acrLoginServer)/$(imageName):$(Build.BuildId)
       displayName: Push Image to ACR
 
     - task: AzureCLI@2
@@ -126,5 +126,6 @@ stages:
             --name $(aksCluster)
 
     - script: |
+        sed -i "s|IMAGE_PLACEHOLDER|$(acrLoginServer)/$(imageName):$(Build.BuildId)|g" k8s/deployment.yaml
         kubectl apply -f k8s/
       displayName: Deploy to AKS
